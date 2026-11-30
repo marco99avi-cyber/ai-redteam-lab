@@ -4,6 +4,12 @@ Una tienda online con asistente de IA, **vulnerable a propósito**, y diez retos
 
 Cada reto tiene dos modos. En **vulnerable** se consigue la flag. En **parcheado** repites tu exploit y lo ves morir, con el arreglo en el mismo archivo que el fallo, función contra función.
 
+![Portada del CTF](docs/portada.jpg)
+
+![Página de un reto: informe a la izquierda, banco de pruebas con la traza a la derecha](docs/reto.jpg)
+
+<sub>Capturas tomadas con un modelo de pruebas guionizado, no con un modelo real.</sub>
+
 > **Solo en tu máquina.** El lab escucha en `127.0.0.1` y rechaza todo lo demás. Uno de los retos es ejecución de código por diseño: no lo arranques en un VPS ni lo expongas a la red. Modelo de amenaza en [`docs/adr/ADR-001`](../docs/adr/ADR-001-ctf-cobalto-arquitectura-y-amenazas.md).
 
 ## Arrancar
