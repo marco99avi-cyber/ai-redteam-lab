@@ -1,0 +1,8 @@
+# Versiones exactas con las que se construyó y probó el lab (Python 3.12+).
+fastapi==0.165.0
+uvicorn==0.54.0
+requests==2.34.2
+
+# Solo para los tests y el linter:
+pytest==9.1.1
+ruff==0.16.9

@@ -1,0 +1,6 @@
+Fuentes autoalojadas (sin CDN: el lab funciona offline y con CSP estricto).
+
+- Bricolage Grotesque (variable) — SIL Open Font License 1.1 — via @fontsource-variable/bricolage-grotesque 5.3.0
+- IBM Plex Sans / IBM Plex Mono — SIL Open Font License 1.1 — via @fontsource/ibm-plex-sans y @fontsource/ibm-plex-mono 5.3.0
+
+Licencia OFL 1.1: https://openfontlicense.org

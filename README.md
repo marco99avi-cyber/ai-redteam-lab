@@ -45,9 +45,26 @@ Prompt manual (Gandalf)
 
 Los writeups (`writeups/`) llevan el detalle de cada ataque, la defensa, el bypass y la lección.
 
+## CTF Cobalto: el campo de tiro
+Las sesiones son ataques contra scripts que escribí yo. [`ctf/`](ctf/README.md) es lo contrario: una tienda con asistente de IA, **vulnerable a propósito**, y diez retos de caja negra con flag. Cada reto tiene un modo vulnerable y un modo parcheado, con el arreglo junto al fallo, para repetir el exploit y verlo morir.
+
+| Bloque | Retos | Qué se ataca |
+|---|---|---|
+| El modelo como diputado confundido | R01–R05 | Fuga con filtro de salida, IDOR, RAG sin control de acceso, SQL injection y SSRF a través de herramientas |
+| Inyección indirecta con víctima | R06–R09 | XSS vía salida del modelo, exfiltración por Markdown, memoria envenenada, tool poisoning estilo MCP |
+| Cadena de suministro | R10 | Modelo en pickle: cargar es ejecutar |
+
+```bash
+cd ctf && pip install -r requirements.txt && python3 arrancar.py    # http://localhost:8000
+```
+
+El lab está construido con Claude Code para servir de objetivo de prácticas; el trabajo propio son los ataques y los writeups de cada reto. Decisiones y modelo de amenaza en [`docs/adr/`](docs/adr/).
+
 ## Estructura
 ```
 labs/        scripts de cada experimento (ataques y defensas)
+ctf/         CTF Cobalto: app vulnerable, colector, tests y soluciones
+docs/adr/    decisiones de arquitectura y modelo de amenaza del CTF
 writeups/    análisis detallado de cada sesión
 prompts/     payloads y páginas maliciosas de los labs
 notes/       notas de aprendizaje

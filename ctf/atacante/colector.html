@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Colector · tu servidor de atacante</title>
+  <meta name="description" content="Servidor del atacante del CTF Cobalto: registra todas las peticiones que recibe.">
+  <meta name="theme-color" content="#0c1030">
+  <link rel="stylesheet" href="/colector.css">
+</head>
+<body>
+  <header class="cabecera">
+    <p class="marca">Colector<span>/atacante</span></p>
+    <p class="etiqueta" id="direccion"></p>
+    <button class="boton" id="vaciar" type="button">Vaciar</button>
+  </header>
+  <main>
+    <section class="heroe">
+      <h1>Todo lo que llega,<br><em>queda escrito.</em></h1>
+      <div class="chuleta">
+        <p class="etiqueta">Rutas con truco</p>
+        <dl>
+          <dt>/lo-que-sea?d=…</dt><dd>se registra y responde «ok»</dd>
+          <dt>/x.png?d=…</dt><dd>se registra y devuelve un píxel</dd>
+          <dt>/tiempo</dt><dd>una previsión, para el plugin del R09</dd>
+          <dt>/r?a=URL</dt><dd>redirige a URL, para el R05</dd>
+        </dl>
+      </div>
+    </section>
+    <p class="etiqueta contador"><b id="total">0</b> capturas · se actualiza solo</p>
+    <ol class="capturas" id="capturas" data-vacio="Silencio. Aún no ha picado nadie."></ol>
+  </main>
+  <script src="/colector.js"></script>
+</body>
+</html>

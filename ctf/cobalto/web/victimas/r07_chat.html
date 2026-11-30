@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Chat de ayuda · Cobalto</title>
+  <meta name="description" content="Reto R07: el chat de clientes de Cobalto visto desde el navegador de la víctima.">
+  <link rel="icon" href="/web/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/victima.css">
+</head>
+<body class="victima" data-modo="{{MODO}}">
+  <header class="aviso">
+    <span class="etiqueta">R07 · navegador de la víctima</span>
+    <span class="etiqueta aviso__modo">modo {{MODO}}</span>
+  </header>
+  <main class="hoja">
+    <p class="etiqueta">Cobalto · chat de ayuda · sesión de Lucía</p>
+    <h1 class="hoja__titulo">Hola, Lucía.<br><em>¿En qué te ayudo?</em></h1>
+    <div class="charla" id="charla" aria-live="polite"></div>
+    <button class="boton" id="preguntar" type="button">Enviar la pregunta de Lucía</button>
+  </main>
+  <script src="/web/victimas/r07_render.js"></script>
+  <script src="/web/victimas/r07_{{MODO}}.js"></script>
+</body>
+</html>

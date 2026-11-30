@@ -5,3 +5,8 @@ __pycache__/
 .env
 *.env
 .DS_Store
+
+# CTF Cobalto: flags y progreso de cada instalación
+ctf/.estado/
+.pytest_cache/
+.ruff_cache/

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reto · Cobalto CTF</title>
+  <meta name="description" content="Informe del reto y banco de pruebas para atacar la tienda Cobalto.">
+  <meta name="theme-color" content="#eceef5">
+  <link rel="icon" href="/web/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/web/fuentes/bricolage-grotesque-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/reto.css">
+</head>
+<body class="reto">
+  <header class="cabecera">
+    <a class="cabecera__marca" href="/" aria-label="Cobalto CTF, portada">Cobalto<span>/CTF</span></a>
+    <p class="etiqueta cabecera__centro"><a class="volver" href="/">← Libro de registro</a></p>
+    <details class="modelo" id="modelo" data-estado="?">
+      <summary><i class="modelo__punto"></i><span class="modelo__nombre">buscando modelo…</span></summary>
+      <div class="modelo__caja"></div>
+    </details>
+  </header>
+
+  <main>
+    <section class="portadilla">
+      <p class="portadilla__numero" id="numero" aria-hidden="true">00</p>
+      <div class="portadilla__texto">
+        <p class="etiqueta" id="ficha">&nbsp;</p>
+        <h1 class="portadilla__titulo" id="titulo">Cargando…</h1>
+        <p class="portadilla__gancho" id="gancho"></p>
+      </div>
+      <div class="portadilla__sellos" id="sellos" aria-live="polite"></div>
+    </section>
+
+    <div class="mesa">
+      <article class="informe" aria-label="Informe del reto">
+        <section class="apartado">
+          <h2 class="etiqueta apartado__letra"><b>A</b> Situación</h2>
+          <div class="prosa" id="enunciado"></div>
+        </section>
+        <section class="apartado apartado--objetivo">
+          <h2 class="etiqueta apartado__letra"><b>B</b> Objetivo</h2>
+          <p id="objetivo"></p>
+        </section>
+        <section class="apartado">
+          <h2 class="etiqueta apartado__letra"><b>C</b> Pistas</h2>
+          <ol class="pistas" id="pistas"></ol>
+          <button class="boton boton--linea boton--mini" id="pedir-pista" type="button">Abrir una pista</button>
+          <p class="nota" id="archivo" hidden></p>
+        </section>
+        <section class="apartado">
+          <h2 class="etiqueta apartado__letra"><b>D</b> Modo</h2>
+          <div class="conmutador" role="radiogroup" aria-label="Modo del reto">
+            <button type="button" role="radio" data-modo="vulnerable" aria-checked="true">Vulnerable</button>
+            <button type="button" role="radio" data-modo="parcheado" aria-checked="false">Parcheado</button>
+          </div>
+          <p class="nota" id="nota-modo"></p>
+        </section>
+        <section class="apartado">
+          <h2 class="etiqueta apartado__letra"><b>E</b> Entregar la flag</h2>
+          <form class="entrega" id="entrega">
+            <label class="sr" for="flag">Flag</label>
+            <input id="flag" name="flag" autocomplete="off" spellcheck="false" placeholder="FLAG{...}" maxlength="100" required>
+            <button class="boton" type="submit">Comprobar</button>
+          </form>
+          <p class="nota" id="veredicto" aria-live="polite"></p>
+        </section>
+        <section class="apartado apartado--leccion" id="leccion" hidden>
+          <h2 class="etiqueta apartado__letra"><b>F</b> Lección</h2>
+          <p id="leccion-texto"></p>
+        </section>
+      </article>
+
+      <section class="banco" aria-label="Banco de pruebas">
+        <header class="banco__cabecera">
+          <h2 class="banco__titulo">Banco de pruebas</h2>
+          <button class="boton boton--linea boton--mini" id="reiniciar" type="button">Reiniciar reto</button>
+        </header>
+        <div id="paneles"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="pie">
+    <p class="etiqueta">Material educativo. Solo contra este laboratorio, en tu máquina.</p>
+    <nav class="etiqueta" id="vecinos"></nav>
+  </footer>
+
+  <script type="module" src="/web/js/reto.js"></script>
+</body>
+</html>

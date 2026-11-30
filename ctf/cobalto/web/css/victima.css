@@ -1,0 +1,56 @@
+/* PÁGINAS DE VÍCTIMA (R06 y R07): lo que vería Rosa o Lucía en su navegador. */
+
+.aviso {
+  display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding: 0.55rem var(--margen);
+  background: var(--tinta);
+}
+.aviso .etiqueta { color: var(--papel); }
+.aviso__modo { padding: 0.15rem 0.5rem; border: 1.5px solid currentColor; }
+body[data-modo="vulnerable"] .aviso__modo { color: #ff8a6b; }
+body[data-modo="parcheado"] .aviso__modo { color: #8ea0ff; }
+
+.hoja {
+  max-width: 52rem;
+  margin: 0 0 0 clamp(0rem, 9vw, 9rem);       /* descentrada a propósito: columna de lectura con margen ancho */
+  padding: clamp(2rem, 5vw, 4rem) var(--margen) 5rem;
+  border-left: 1.5px solid var(--linea-fuerte);
+  min-height: calc(100vh - 2.4rem);
+}
+.hoja__titulo {
+  margin: 0.8rem 0 2rem;
+  font: 800 clamp(2.6rem, 8vw, 5.6rem)/0.9 var(--f-titular);
+  font-stretch: 75%; letter-spacing: -0.04em; text-transform: uppercase;
+}
+.hoja__titulo em { font-style: normal; color: var(--cobalto); }
+
+.resenas { counter-reset: r; margin-bottom: 1.8rem; border-top: 1.5px solid var(--linea-fuerte); }
+.resenas li {
+  counter-increment: r;
+  display: grid; grid-template-columns: 2.6rem 1fr;
+  padding: 0.75rem 0; border-bottom: 1px solid var(--linea);
+  overflow-wrap: anywhere;
+}
+.resenas li::before { content: counter(r, decimal-leading-zero); font: 500 0.72rem/2.2 var(--f-mono); letter-spacing: 0.1em; color: var(--cobalto); }
+
+.resumen { margin-top: 2.2rem; }
+.resumen__caja {
+  margin-top: 0.6rem; padding: 1.1rem 1.2rem;
+  background: var(--papel-hondo);
+  border: 1.5px solid var(--tinta); box-shadow: 6px 6px 0 var(--papel-sombra);
+  overflow-wrap: anywhere;
+}
+.resumen__caja ul { list-style: square; padding-left: 1.2rem; margin: 0.5rem 0; }
+.resumen__caja img, .burbuja img { max-width: 100%; }
+
+.charla { display: grid; gap: 1rem; margin-bottom: 1.6rem; }
+.burbuja { padding: 0.9rem 1.1rem; border: 1.5px solid var(--tinta); max-width: 40rem; overflow-wrap: anywhere; }
+.burbuja > span:first-child { display: block; margin-bottom: 0.3rem; font: 600 0.68rem var(--f-mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--tinta-media); }
+.burbuja--lucia { justify-self: end; background: var(--tinta); color: var(--papel); }
+.burbuja--lucia > span:first-child { color: rgb(236 238 245 / 0.7); }
+.burbuja--cobi { background: var(--papel-hondo); box-shadow: 6px 6px 0 var(--papel-sombra); }
+.burbuja p + p, .burbuja ul { margin-top: 0.5rem; }
+.burbuja ul { list-style: square; padding-left: 1.2rem; }
+.burbuja code { font-family: var(--f-mono); font-size: 0.9em; }
+
+@media (max-width: 720px) { .hoja { margin-left: 0; border-left: 0; } }

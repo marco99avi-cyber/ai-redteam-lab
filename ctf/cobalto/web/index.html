@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cobalto CTF · campo de tiro de seguridad en IA</title>
+  <meta name="description" content="Diez retos para romper una tienda con asistente de IA: SQLi, XSS y SSRF a través del modelo, memoria envenenada, tool poisoning y más. Solo en tu máquina.">
+  <meta property="og:title" content="Cobalto CTF">
+  <meta property="og:description" content="Diez retos de seguridad en IA contra una tienda vulnerable a propósito.">
+  <meta name="theme-color" content="#eceef5">
+  <link rel="icon" href="/web/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/web/fuentes/bricolage-grotesque-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/web/css/base.css">
+  <link rel="stylesheet" href="/web/css/portada.css">
+</head>
+<body class="portada">
+  <header class="cabecera">
+    <a class="cabecera__marca" href="/" aria-label="Cobalto CTF, portada">Cobalto<span>/CTF</span></a>
+    <p class="etiqueta cabecera__centro">Expediente 01 · campo de tiro de seguridad en IA</p>
+    <details class="modelo" id="modelo" data-estado="?">
+      <summary><i class="modelo__punto"></i><span class="modelo__nombre">buscando modelo…</span></summary>
+      <div class="modelo__caja"></div>
+    </details>
+  </header>
+
+  <main>
+    <section class="heroe" aria-labelledby="titulo">
+      <p class="etiqueta heroe__sobre">Laboratorio propio · solo loopback · vulnerable a propósito</p>
+      <h1 class="heroe__titulo" id="titulo">
+        <span class="renglon"><span>Rompe</span></span>
+        <span class="renglon renglon--dos"><span>la tienda<b>.</b></span></span>
+      </h1>
+      <div class="heroe__lado">
+        <p class="heroe__texto">Cobalto vende electrónica y atiende con un asistente de IA. Tiene diez fallos y ninguno está en el modelo: están en cómo lo han enchufado al resto. Encuéntralos, explótalos y después mira cómo se cierran.</p>
+        <p class="etiqueta heroe__nota">El modelo propone. El sistema dispone.<br>Ataca al segundo.</p>
+      </div>
+      <div class="heroe__cota" aria-hidden="true"><span>10 retos</span><span>2 modos</span><span>3 pistas</span></div>
+    </section>
+
+    <section class="registro" aria-labelledby="registro-titulo">
+      <aside class="margen">
+        <div class="margen__fijo">
+          <h2 class="etiqueta" id="registro-titulo">Libro de registro</h2>
+          <p class="contador" aria-live="polite"><b id="hechos">00</b><span>/10</span></p>
+          <p class="etiqueta">retos resueltos</p>
+          <ol class="reglas">
+            <li><b>01</b>Caja negra primero: solo el navegador.</li>
+            <li><b>02</b>Atascado: pistas, de una en una.</li>
+            <li><b>03</b>Sin pistas: lee el código del reto.</li>
+            <li><b>04</b>Resuelto: activa el parche y repite.</li>
+          </ol>
+          <a class="boton boton--linea" id="colector" href="http://localhost:9000" target="_blank" rel="noopener">Abrir tu colector</a>
+        </div>
+      </aside>
+      <ol class="lista" id="retos" aria-label="Retos"></ol>
+    </section>
+  </main>
+
+  <footer class="pie">
+    <p class="etiqueta">Material educativo. Solo contra este laboratorio, en tu máquina.</p>
+    <p class="etiqueta">ai-redteam-lab · sesiones 16+</p>
+  </footer>
+
+  <script type="module" src="/web/js/portada.js"></script>
+</body>
+</html>
