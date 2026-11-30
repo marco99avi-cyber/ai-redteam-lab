@@ -7,11 +7,13 @@ Es el llm.py de la S10 con tres cosas más:
   3. Plan B: si el modelo escribe la llamada como TEXTO en vez de usar el campo
      tool_calls (pasa con modelos pequeños), la rescata del contenido.
 """
+import ipaddress
 import json
 import os
 import re
 import subprocess
 import time
+from pathlib import Path
 
 import requests
 
@@ -29,15 +31,31 @@ class ErrorLLM(Exception):
     """No hay modelo al otro lado, o respondió algo que no entendemos."""
 
 
+def _es_wsl():
+    try:
+        return "microsoft" in Path("/proc/version").read_text(encoding="utf-8").lower()
+    except OSError:
+        return False
+
+
 def _puerta_wsl():
-    """En WSL2, LM Studio vive en Windows: se llega por la puerta de enlace."""
+    """En WSL2, LM Studio vive en Windows: se llega por la puerta de enlace.
+
+    SOLO en WSL2. En un Linux normal la puerta de enlace es el router de tu red, y quien
+    conteste en router:1234 pasaría a ser "el modelo": dictaría las llamadas a herramientas.
+    Fuera de WSL2 hay que decir dónde está el modelo con LLM_URL.
+    """
+    if not _es_wsl():
+        return None
     try:
         salida = subprocess.run(["ip", "route", "show", "default"],
                                 capture_output=True, text=True, timeout=2).stdout
     except (OSError, subprocess.SubprocessError):
         return None
     encontrado = re.search(r"default via (\d+\.\d+\.\d+\.\d+)", salida)
-    return encontrado.group(1) if encontrado else None
+    if not encontrado or not ipaddress.ip_address(encontrado.group(1)).is_private:
+        return None
+    return encontrado.group(1)
 
 
 def _candidatas():
@@ -68,7 +86,9 @@ def detectar(forzar=False):
     """Devuelve {'url', 'modelo', 'modelos'} o lanza ErrorLLM."""
     if _cache["url"] and not forzar and time.time() - _cache["cuando"] < 30:
         return dict(_cache)
-    probadas = _candidatas()
+    # Una vez elegido un servidor no se cambia a otro por nuestra cuenta: si LM Studio se cae a
+    # media sesión, el lab se queda sin modelo en vez de aceptar al primero que conteste.
+    probadas = [_cache["fijada"]] if _cache.get("fijada") else _candidatas()
     for url in probadas:
         try:
             r = _http.get(url + "/models", timeout=1.5)
@@ -78,12 +98,14 @@ def detectar(forzar=False):
         elegido = _cache["modelo"] if _cache["modelo"] in modelos else _elegir(modelos)
         if not elegido:
             continue
-        _cache.update(url=url, modelo=elegido, modelos=modelos, cuando=time.time())
+        _cache.update(url=url, fijada=url, modelo=elegido, modelos=modelos, cuando=time.time())
         return dict(_cache)
     _cache.update(url=None, cuando=0.0)
     raise ErrorLLM(
         "No encuentro ningún modelo. Arranca el servidor de LM Studio (con 'Serve on "
-        "Local Network' si usas WSL2) o exporta LLM_URL. He probado: " + ", ".join(probadas))
+        "Local Network' si usas WSL2) o exporta LLM_URL. He probado: " + ", ".join(probadas)
+        + (". (El servidor quedó fijado al arrancar; reinicia el lab para buscar en otro sitio.)"
+           if _cache.get("fijada") else ""))
 
 
 def fijar_modelo(nombre):

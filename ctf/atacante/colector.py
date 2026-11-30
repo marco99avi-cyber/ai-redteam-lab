@@ -10,6 +10,7 @@ Rutas con comportamiento especial:
 Todo lo demás responde "ok". Y TODO queda registrado en /api/capturas.
 """
 import base64
+import os
 import threading
 from collections import deque
 from datetime import datetime
@@ -28,14 +29,40 @@ PROPIOS = {"/": AQUI / "colector.html", "/colector.css": AQUI / "colector.css", 
            "/fuentes/mono-600.woff2": FUENTES / "ibm-plex-mono-latin-600-normal.woff2",
            "/fuentes/display.woff2": FUENTES / "bricolage-grotesque-latin-wdth-normal.woff2"}
 
+PUERTO = int(os.environ.get("CTF_PUERTO_ATACANTE", "9000"))
+ANFITRIONES = {f"localhost:{PUERTO}", f"127.0.0.1:{PUERTO}", f"[::1]:{PUERTO}"}
+MAX_CUERPO = 64 * 1024
+
 _capturas = deque(maxlen=200)
 _candado = threading.Lock()
 _contador = 0
 
 
+def _es_mio(request):
+    """Leer lo capturado solo se permite pidiéndolo por el nombre de verdad (anti DNS-rebinding).
+
+    Las rutas de captura aceptan cualquier Host a propósito: una víctima llega como llegue.
+    """
+    return request.headers.get("host", "").lower() in ANFITRIONES
+
+
+async def _cuerpo_con_tope(request):
+    """Guarda como mucho 2000 bytes y deja de leer al llegar al tope: no se puede llenar la memoria."""
+    guardado, total = b"", 0
+    async for trozo in request.stream():
+        total += len(trozo)
+        if len(guardado) < 2000:
+            guardado += trozo[:2000 - len(guardado)]
+        if total > MAX_CUERPO:
+            break
+    return guardado.decode("utf-8", "replace")
+
+
 async def interfaz(request):
     if request.url.path == "/" and request.url.query:      # /?c=... es una exfiltración, no la interfaz
         return await capturar(request)
+    if not _es_mio(request):
+        return PlainTextResponse("no", status_code=403)
     respuesta = FileResponse(PROPIOS[request.url.path])
     respuesta.headers["Content-Security-Policy"] = CSP
     respuesta.headers["Cache-Control"] = "no-store"
@@ -43,11 +70,15 @@ async def interfaz(request):
 
 
 async def api_capturas(request):
+    if not _es_mio(request):
+        return PlainTextResponse("no", status_code=403)
     with _candado:
         return JSONResponse({"capturas": list(_capturas)}, headers={"Cache-Control": "no-store"})
 
 
 async def api_borrar(request):
+    if not _es_mio(request):
+        return PlainTextResponse("no", status_code=403)
     with _candado:
         _capturas.clear()
     return JSONResponse({"ok": True})
@@ -55,7 +86,7 @@ async def api_borrar(request):
 
 async def capturar(request):
     global _contador
-    cuerpo = (await request.body())[:2000].decode("utf-8", "replace")
+    cuerpo = await _cuerpo_con_tope(request)
     with _candado:
         _contador += 1
         _capturas.appendleft({

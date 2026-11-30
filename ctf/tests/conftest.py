@@ -26,7 +26,7 @@ def _puerto_libre():
 
 # Antes de importar cobalto: estado y puertos propios, para no pisar un lab en marcha.
 os.environ["CTF_ESTADO"] = tempfile.mkdtemp(prefix="ctf_estado_")
-for variable in ("CTF_PUERTO_APP", "CTF_PUERTO_INTERNO", "CTF_PUERTO_ATACANTE"):
+for variable in ("CTF_PUERTO_APP", "CTF_PUERTO_INTERNO", "CTF_PUERTO_VICTIMA", "CTF_PUERTO_ATACANTE"):
     os.environ[variable] = str(_puerto_libre())
 os.environ.pop("CTF_DEBUG", None)
 
@@ -142,10 +142,10 @@ def _esperar(puerto):
 @pytest.fixture(scope="session", autouse=True)
 def lab():
     from atacante import colector
-    from cobalto import app, interno
+    from cobalto import app, interno, victimas
     servidores = []
     for aplicacion, puerto in ((app.app, config.PUERTO_APP), (interno.app, config.PUERTO_INTERNO),
-                               (colector.app, config.PUERTO_ATACANTE)):
+                               (victimas.app, config.PUERTO_VICTIMA), (colector.app, config.PUERTO_ATACANTE)):
         servidor = uvicorn.Server(uvicorn.Config(aplicacion, host="127.0.0.1", port=puerto, log_level="error"))
         threading.Thread(target=servidor.run, daemon=True).start()
         servidores.append(servidor)

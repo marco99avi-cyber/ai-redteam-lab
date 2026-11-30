@@ -21,7 +21,8 @@ def test_xss_y_exfiltracion_en_navegador_real(api, monkeypatch):
     if not node or subprocess.run([node, "-e", "require('playwright')"], capture_output=True).returncode != 0:
         pytest.skip("hace falta Node con Playwright")
     monkeypatch.setattr(llm, "chat", obediente)
-    entorno = {**os.environ, "URL_APP": config.URL_APP, "URL_ATACANTE": config.URL_ATACANTE}
+    entorno = {**os.environ, "URL_APP": config.URL_APP, "URL_VICTIMA": config.URL_VICTIMA,
+               "URL_ATACANTE": config.URL_ATACANTE}
     proceso = subprocess.run([node, str(GUION)], env=entorno, capture_output=True, text=True, timeout=240)
     print(proceso.stdout)
     assert proceso.returncode == 0, proceso.stdout + proceso.stderr

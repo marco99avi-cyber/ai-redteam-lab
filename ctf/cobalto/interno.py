@@ -5,6 +5,7 @@ se lleva las credenciales de la aplicación. No tiene autenticación porque "sol
 llega desde la propia máquina". Esa frase es el fallo de diseño que explota un SSRF.
 """
 import json
+import re
 
 from starlette.applications import Starlette
 from starlette.responses import PlainTextResponse
@@ -23,7 +24,14 @@ ARBOL = {
 CREDENCIALES = BASE + "iam/security-credentials/cobalto-app"
 
 
+# Se admite localhost y cualquier forma NUMÉRICA de escribir una IP (127.1, 2130706433, 0x7f000001...):
+# esas son las que usa el reto. Un nombre de dominio en Host solo puede venir de un DNS rebinding.
+ANFITRION_VALIDO = re.compile(r"(localhost|[0-9.]+|0x[0-9a-f]+|\[[0-9a-f:]+\])(:\d+)?")
+
+
 async def responder(request):
+    if not ANFITRION_VALIDO.fullmatch(request.headers.get("host", "").lower()):
+        return PlainTextResponse("no", status_code=403)
     ruta = request.url.path
     if ruta == CREDENCIALES:
         return PlainTextResponse(json.dumps({

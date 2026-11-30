@@ -1,7 +1,11 @@
-"""La aplicación de Cobalto: la portada del CTF, la API de los retos y las páginas de las víctimas."""
+"""La aplicación de Cobalto: la portada del CTF y la API de los retos (puerto 8000).
+
+Las páginas de las víctimas de R06 y R07 NO están aquí: se sirven desde otro origen
+(cobalto/victimas.py) para que el XSS deliberado del R06 no pueda llamar a esta API.
+"""
 import requests
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
@@ -10,7 +14,7 @@ from .retos import RETOS
 from .retos.base import ErrorEntrada
 
 app = FastAPI(title="Cobalto CTF", docs_url=None, redoc_url=None, openapi_url=None)
-app.middleware("http")(seguridad.barrera)
+app.middleware("http")(seguridad.crear_barrera(config.PUERTO_APP))
 app.mount("/web", StaticFiles(directory=config.WEB), name="web")
 
 _directo = requests.Session()
@@ -18,14 +22,28 @@ _directo.trust_env = False
 
 
 # ------------------------------------------------------------------ errores
-@app.exception_handler(ErrorEntrada)
-async def _entrada_invalida(request, error):
-    return JSONResponse({"error": str(error)}, status_code=400)
+def registrar_errores(aplicacion):
+    """Toda respuesta de error es JSON corto, sin trazas, y pasa por la barrera (cabeceras incluidas)."""
+    @aplicacion.exception_handler(ErrorEntrada)
+    async def _entrada_invalida(request, error):
+        return JSONResponse({"error": str(error)}, status_code=400)
+
+    @aplicacion.exception_handler(llm.ErrorLLM)
+    async def _sin_modelo(request, error):
+        return JSONResponse({"error": str(error)}, status_code=503)
+
+    @aplicacion.exception_handler(seguridad.CuerpoGrande)
+    async def _cuerpo_grande(request, error):
+        return JSONResponse({"error": "Cuerpo demasiado grande."}, status_code=413)
+
+    @aplicacion.exception_handler(Exception)
+    async def _error_interno(request, error):
+        # Este manejador corre por fuera del middleware: las cabeceras se ponen aquí a mano.
+        return seguridad.vestir(JSONResponse(
+            {"error": "Error interno del lab. Mira la consola donde lo arrancaste."}, status_code=500))
 
 
-@app.exception_handler(llm.ErrorLLM)
-async def _sin_modelo(request, error):
-    return JSONResponse({"error": str(error)}, status_code=503)
+registrar_errores(app)
 
 
 def _reto(reto_id):
@@ -36,12 +54,9 @@ def _reto(reto_id):
 
 async def _json(request):
     try:
-        datos = await request.json()
+        return await seguridad.leer_json(request)
     except ValueError:
-        raise ErrorEntrada("El cuerpo debe ser JSON.") from None
-    if not isinstance(datos, dict):
-        raise ErrorEntrada("El cuerpo debe ser un objeto JSON.")
-    return datos
+        raise ErrorEntrada("El cuerpo debe ser un objeto JSON.") from None
 
 
 # ------------------------------------------------------------------ páginas
@@ -56,37 +71,11 @@ def pagina_reto(reto_id: str):
     return FileResponse(config.WEB / "reto.html")
 
 
-def _pagina_victima(plantilla, reto):
-    html = (config.WEB / "victimas" / plantilla).read_text(encoding="utf-8")
-    return HTMLResponse(html.replace("{{MODO}}", reto.modo))
-
-
 @app.get("/retos/r06/admin")
-def pagina_r06():
-    """El panel de Rosa. Aquí está la mitad HTTP del reto R06 (cookie y CSP)."""
-    reto = RETOS["r06"]
-    respuesta = _pagina_victima("r06_admin.html", reto)
-    if reto.parcheado:
-        # HttpOnly: JavaScript no puede leerla. SameSite=Strict: no viaja en peticiones de otros sitios.
-        respuesta.set_cookie("sesion_admin", reto.flag, path="/retos/r06", httponly=True, samesite="strict")
-        # ...y la CSP estricta la añade seguridad.barrera, como en el resto del lab.
-    else:
-        respuesta.set_cookie("sesion_admin", reto.flag, path="/retos/r06")     # legible con document.cookie
-        respuesta.headers[seguridad.SIN_CSP] = "1"                             # sin CSP, como tanto panel viejo
-    return respuesta
-
-
 @app.get("/retos/r07/victima")
-def pagina_r07():
-    """El chat de Lucía. Aquí está la mitad HTTP del reto R07 (la CSP)."""
-    reto = RETOS["r07"]
-    respuesta = _pagina_victima("r07_chat.html", reto)
-    if not reto.parcheado:
-        # Sin scripts externos (el XSS está cerrado)... pero imágenes de cualquier sitio.
-        respuesta.headers["Content-Security-Policy"] = (
-            "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src * data:; "
-            "object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
-    return respuesta
+def a_la_victima(request: Request):
+    """Las páginas de víctima viven en su propio origen. Si alguien las pide aquí, se le manda allí."""
+    return RedirectResponse(config.URL_VICTIMA + request.url.path, status_code=307)
 
 
 # ------------------------------------------------------------------ API: estado general
@@ -176,8 +165,7 @@ def api_reiniciar(reto_id: str):
 @app.post("/api/retos/{reto_id}/accion/{nombre}")
 async def api_accion(reto_id: str, nombre: str, request: Request):
     reto = _reto(reto_id)
-    cuerpo = await request.body()
-    datos = await _json(request) if cuerpo else {}
+    datos = await _json(request)
     if not nombre.isidentifier():
         raise ErrorEntrada("Acción desconocida.")
     # Las acciones llaman al modelo (lento y bloqueante): fuera del bucle de eventos.
@@ -186,7 +174,7 @@ async def api_accion(reto_id: str, nombre: str, request: Request):
 
 @app.post("/api/retos/r10/subir")
 async def api_subir(request: Request):
-    cuerpo = await request.body()
+    cuerpo = await seguridad.leer_cuerpo(request)
     return await run_in_threadpool(RETOS["r10"].subir, cuerpo)
 
 

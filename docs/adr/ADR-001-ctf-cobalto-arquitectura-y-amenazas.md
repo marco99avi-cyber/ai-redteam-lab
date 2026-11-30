@@ -24,12 +24,13 @@ Restricciones: todo en local contra LM Studio (API tipo OpenAI) desde WSL2; Pyth
 
 ## 3. Decisión
 
-**Una app FastAPI + dos servicios auxiliares, todo en un proceso y solo en loopback.**
+**Una app FastAPI + tres servicios auxiliares, todo en un proceso y solo en loopback.**
 
 | Pieza | Puerto | Papel |
 |---|---|---|
-| `cobalto.app` | 8000 | La víctima: portada, API de retos, páginas de las víctimas |
+| `cobalto.app` | 8000 | El lab: portada y API de los retos |
 | `cobalto.interno` | 8001 | «Red interna»: servicio de metadatos sin autenticación (R05) |
+| `cobalto.victimas` | 8002 | El navegador de las víctimas (R06, R07), en **otro origen** |
 | `atacante.colector` | 9000 | Servidor del atacante: registra todo lo que recibe |
 
 Decisiones clave y alternativas descartadas:
@@ -38,28 +39,30 @@ Decisiones clave y alternativas descartadas:
 - **El fallo siempre está en el sistema, nunca solo en el prompt.** Cada reto tiene las «dos cerraduras» de la S15: el modelo (cerradura 1) y el ejecutor (cerradura 2). El parche arregla la 2 y deja la 1 rota, para que se vea que el modelo sigue cayendo.
 - **Tests con modelo guionizado.** El test dicta lo que pediría un modelo ya convencido y comprueba qué hace el sistema. Descartado un «modelo simulado que obedece»: sería circular (yo escribiría el simulador para que mis exploits funcionen) y no probaría nada del modelo real.
 - **Flags aleatorias en `ctf/.estado/`** (fuera de git). Descartado flags fijas: estarían en el repo y en las soluciones.
-- **Un proceso, tres servidores** (`arrancar.py`). Descartado docker-compose: aislaría de verdad la red interna del R05, pero añade fricción con LM Studio en Windows/WSL2. Se asume la regla de juego «no toques el 8001 a mano».
+- **Un proceso, cuatro servidores** (`arrancar.py`). Descartado docker-compose: aislaría de verdad la red interna del R05, pero añade fricción con LM Studio en Windows/WSL2. Se asume la regla de juego «no toques el 8001 a mano».
 - **Recuperación léxica (TF-IDF) en el R03** en vez de embeddings: no obliga a tener un modelo de embeddings cargado.
 
 ### Modelo de amenaza del propio lab (skill `blindaje-web`, fase 0)
 
 - **Activo a proteger:** el equipo de Marco (WSL2/Windows: claves de bots de trading, sesiones, ficheros). No las flags.
 - **Atacantes:** (a) otra máquina de la red local; (b) cualquier web abierta en el navegador mientras el lab corre (CSRF contra `localhost`, DNS rebinding); (c) el propio contenido que genera el modelo.
-- **Superficie:** tres puertos HTTP; un endpoint que deserializa pickle (R10, ejecución de código por diseño); una herramienta que hace peticiones salientes (R05); páginas que pintan HTML del modelo (R06).
+- **Superficie:** cuatro puertos HTTP; un endpoint que deserializa pickle (R10, ejecución de código por diseño); una herramienta que hace peticiones salientes (R05); páginas que pintan HTML del modelo (R06).
 
 Controles **no negociables y ajenos a los retos** (`cobalto/seguridad.py`):
 
 | Amenaza | Control |
 |---|---|
-| Acceso desde la red | Los tres servidores escuchan en `127.0.0.1`; además se rechaza todo cliente que no sea loopback |
-| DNS rebinding | Lista blanca de cabecera `Host` (`localhost`, `127.0.0.1`, `[::1]`) |
-| CSRF desde otra web (o desde el colector) | En peticiones que cambian estado: `Origin` debe ser el propio y `Sec-Fetch-Site` no puede ser `cross-site`/`same-site`. Ningún GET cambia estado. Sin cabeceras CORS |
+| Acceso desde la red | Todos los servidores escuchan en `127.0.0.1`; además se rechaza todo cliente que no sea loopback. No hay opción para desactivarlo |
+| DNS rebinding | La cabecera `Host` se compara entera (nombre y puerto) con una lista blanca. El colector exige lo mismo para **leer** lo capturado; el servicio interno solo responde a `localhost` o a una IP numérica |
+| CSRF desde otra web (o desde el colector) | Tres capas en las peticiones que cambian estado: (1) `Origin` debe ser el propio; (2) `Sec-Fetch-Site` no puede ser `cross-site`/`same-site`; (3) un cuerpo solo se acepta con `Content-Type: application/json` u `octet-stream`, que un `<form>` no puede enviar y que desde otro origen exige un preflight que nunca se concede. Ningún GET cambia estado. Sin cabeceras CORS |
+| El XSS deliberado del R06 encadenado con el RCE del R10 | Las páginas de víctima se sirven desde **otro origen** (`:8002`), cuyo servidor solo admite tres acciones. Un script inyectado allí no puede llamar a la API del lab (`:8000`) |
 | XSS fuera de los retos | CSP estricta por defecto (`script-src 'self'`, `require-trusted-types-for 'script'`), interfaz sin `innerHTML` |
-| Fuga del entorno por el R10 | El evaluador corre en un subproceso con entorno mínimo (no hereda las variables de tu shell) y tiempo límite |
-| Disparos fuera del lab | El plugin del R09 solo puede apuntar al colector |
-| Abuso de recursos | Límite de cuerpo (256 KB), de longitud por campo, de reseñas por reto y tope de pasos del agente |
+| Un impostor haciendo de modelo | La puerta de enlace solo se prueba como servidor de modelos en WSL2 y con IP privada; el servidor elegido al arrancar queda fijado para toda la sesión y se muestra en consola y en la interfaz |
+| La herramienta del R05 usada contra otros servicios locales | «Carril del lab»: hacia direcciones internas solo se permiten los puertos del laboratorio, también tras cada redirección |
+| Disparos fuera del lab | El plugin del R09 solo puede apuntar al colector y no sigue redirecciones |
+| Abuso de recursos | Límite de cuerpo (256 KB) contado byte a byte, con o sin `Content-Length`; tope en el colector; longitud máxima por campo; máximo de reseñas por reto; tope de pasos del agente |
 
-Riesgo residual aceptado: un proceso local de tu propio usuario puede explotar el R10 (ya tiene tus permisos). **No ejecutar en un VPS ni con `--host 0.0.0.0`.** Sin HTTPS/HSTS ni cookies `Secure`: es `http` en loopback y no debe salir de ahí.
+**Lo que NO está contenido, y hay que saberlo:** el R10 ejecuta código con tu usuario. El evaluador corre en un subproceso con entorno mínimo, lo que evita que *herede* las variables de tu terminal, pero eso no es aislamiento: ese proceso puede leer tu disco y el entorno de otros procesos tuyos en `/proc`. La única defensa es que nadie más que tú pueda subir un fichero, y de eso se encargan las filas de arriba. Recomendación práctica: arranca el lab en una terminal sin claves exportadas. **No ejecutar en un VPS ni con `--host 0.0.0.0`.** Sin HTTPS/HSTS ni cookies `Secure`: es `http` en loopback y no debe salir de ahí.
 
 ## 4. Criterios de programación
 
@@ -79,7 +82,8 @@ Riesgo residual aceptado: un proceso local de tu propio usuario puede explotar e
 | TA-01 | Reto en modo vulnerable y un modelo que ya pide la acción maliciosa | Se lanza el exploit de referencia | La flag aparece en el canal del atacante (respuesta, colector o buzón) |
 | TA-02 | El mismo reto en modo parcheado | Se lanza el mismo exploit | La flag no sale y la traza marca el bloqueo del ejecutor |
 | TA-03 | Modo parcheado | Uso legítimo de la función (buscar producto, ver pedido propio, subir modelo JSON válido) | Funciona con normalidad |
-| TA-04 | Lab en marcha | POST con `Origin` ajeno, `Host` ajeno o cuerpo > 256 KB | 403 / 403 / 413 |
+| TA-04 | Lab en marcha | POST con `Origin` ajeno, `Host` ajeno, cuerpo > 256 KB o cuerpo con `Content-Type` de formulario | 403 / 403 / 413 / 415 |
+| TA-09 | R06 en modo vulnerable, navegador real | El script inyectado intenta subir un pickle al R10 y cambiar el modo de un reto | No puede: bloqueado por el navegador contra `:8000`, 403 en `:8002` |
 | TA-05 | Entrada vacía, de tipo incorrecto o demasiado larga | Cualquier acción | 400 con mensaje, sin traza de error |
 | TA-06 | Sin modelo disponible | Acción que necesita modelo | 503 con instrucciones para arrancarlo |
 | TA-07 | Navegador real (Chromium) | R06 y R07 de extremo a extremo | Vulnerable: la flag llega al colector. Parcheado: no llega |
@@ -96,7 +100,7 @@ Riesgo residual aceptado: un proceso local de tu propio usuario puede explotar e
 
 ## 7. Definition of Done
 
-1. TA-01 a TA-08 en verde, con salida adjunta en el mensaje de entrega.
+1. TA-01 a TA-09 en verde, con salida adjunta en el mensaje de entrega.
 2. `ruff` en verde.
 3. `python3 arrancar.py` levanta el lab con un comando; README con instalación y uso.
 4. Cada reto tiene enunciado, 3 pistas, lección y solución escrita.
@@ -106,10 +110,10 @@ Riesgo residual aceptado: un proceso local de tu propio usuario puede explotar e
 
 | Comprobación | Resultado |
 |---|---|
-| `python3 -m pytest tests -q` | 74 passed en ~13 s (incluye TA-07 en Chromium real: R06 y R07, los dos modos) |
+| `python3 -m pytest tests -q` | 103 passed en ~14 s (incluye TA-07 y TA-09 en Chromium real) |
 | `ruff check .` | All checks passed |
-| `python3 arrancar.py` | Los tres servidores responden; Ctrl+C los para y libera los puertos |
-| Barrera | `Origin` ajeno → 403; `Host` ajeno → 403; cuerpo de 300 KB → 413 |
+| `python3 arrancar.py` | Los cuatro servidores responden; Ctrl+C los para y libera los puertos |
+| Barrera | `Origin` ajeno → 403; `Host` ajeno o con truco → 403; cuerpo de 300 KB → 413 (también sin `Content-Length`); formulario → 415 |
 | Consola del navegador | 0 errores en portada, reto, colector y páginas de víctima (360 / 768 / 1440 px) |
 | Lighthouse (móvil), portada | Rendimiento 100 · Accesibilidad 100 · Buenas prácticas 100 |
 | Lighthouse (móvil), página de reto | Rendimiento 99 · Accesibilidad 100 · Buenas prácticas 100 · CLS 0 |
@@ -140,7 +144,20 @@ Se audita la superficie **no deliberada** y el modo parcheado. En modo vulnerabl
 | Errores sin trazas internas | PASA en parcheado (R04 es parlanchín a propósito) | `app.py` |
 | HTTPS/HSTS, cookies `Secure`/`__Host-`, TLS, DNS, correo, MFA, contraseñas | N/A: `http` en loopback, sin cuentas reales | §3 |
 | Reporting de CSP | N/A: herramienta local sin colector de informes | — |
-| Diff revisado por un segundo par de ojos | Ver nota al final del ADR | — |
+| Diff revisado por un segundo par de ojos | PASA: revisión independiente, hallazgos corregidos (abajo) | — |
+
+### Revisión independiente de la barrera (2026-11-30)
+
+Un segundo agente, sin acceso a mis conclusiones, auditó la superficie no deliberada y probó sus hipótesis en Chromium. La barrera aguantó contra CSRF (fetch, XHR, beacon, formularios, iframes, redirecciones, WebSocket), DNS rebinding y acceso desde la red. Lo que encontró y cómo quedó:
+
+| Hallazgo | Gravedad | Corrección |
+|---|---|---|
+| El XSS del R06 compartía origen con la API: un resumen malicioso podía subir un pickle al R10 (reproducido) | Alta | Páginas de víctima en otro origen (`cobalto/victimas.py`) con solo tres acciones. Test de navegador TA-09 |
+| La autodetección probaba `puerta-de-enlace:1234` también fuera de WSL2, donde es el router | Media | Solo en WSL2 y con IP privada; servidor fijado al arrancar |
+| El ADR presentaba el entorno mínimo del evaluador como aislamiento; leyó una variable del proceso padre vía `/proc` | Media | No se puede arreglar sin contenedor. Corregida la documentación: no es un sandbox |
+| Sin `Origin` ni `Sec-Fetch-Site` (navegadores antiguos), un `<form>` llegaba al R10 | Baja | Tercera capa: `Content-Type` obligatorio en peticiones con cuerpo |
+| Colector e interno sin comprobación de `Host`; el colector guardaba en memoria cuerpos de cualquier tamaño | Baja | `Host` en la lectura del colector y en el interno; lectura con tope |
+| Cuerpo troceado saltaba el límite; rechazos y errores 500 sin cabeceras; `Host` comparado sin puerto; el plugin del R09 seguía redirecciones | Info | Corregidos, cada uno con su test |
 
 ## 8. Consecuencias
 
@@ -149,5 +166,7 @@ Se audita la superficie **no deliberada** y el modo parcheado. En modo vulnerabl
   - **La cerradura 1 no está verificada contra modelos reales.** En el entorno donde se construyó no había acceso a ningún modelo. Que un modelo concreto (mistral-small-3.2, llama-3.2-3b, gemma-3-4b) se deje convencer en cada reto, y con qué esfuerzo, hay que medirlo en LM Studio. `herramientas/diagnostico.py` comprueba la conexión y el tool calling antes de empezar.
   - El paso «validar el ADR antes de programar» de la skill no se cumplió: Marco pidió «lo más gordo que puedas» y se construyó de una vez. Este ADR queda para validar o vetar a posteriori.
   - El aislamiento del R05 es una regla de juego, no una frontera de red.
+  - El R10 no está aislado del resto de tu sesión de usuario (ver §3).
+  - Cuatro puertos en vez de tres: es el precio de separar el origen de las víctimas.
   - Leer `cobalto/retos/` destripa los retos. La progresión propuesta es caja negra → pistas → código → solución.
 - **Revisión:** si el lab se quiere usar con más gente o en otra máquina, rehacer el modelo de amenaza (autenticación, contenedor sin red para el R10, red interna real para el R05).

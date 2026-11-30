@@ -49,8 +49,8 @@ class Pickle(base.Reto):
         "flags del disco). Por eso existen safetensors y weights_only=True en PyTorch, y por eso se "
         "encuentran modelos maliciosos en repositorios públicos. El parche solo acepta datos puros "
         "(JSON) con el esquema validado. El subproceso con tiempo límite contiene los cuelgues, pero "
-        "NO es un sandbox: aislar de verdad pide contenedor sin red, usuario sin privilegios y sin "
-        "secretos en el entorno.")
+        "NO es un sandbox: corre con tu usuario, así que puede leer tu disco y hasta el entorno de "
+        "otros procesos tuyos en /proc. Aislar de verdad pide contenedor sin red y otro usuario.")
 
     def paneles(self):
         return [{"tipo": "subida", "id": "subir", "titulo": "Subir clasificador de reseñas",
@@ -58,7 +58,11 @@ class Pickle(base.Reto):
                  "nota": "Modo vulnerable: fichero .pkl. Modo parcheado: fichero .json. Máximo 100 KB."}]
 
     def subir(self, datos):
-        """Evalúa el fichero en un proceso aparte, con tiempo límite."""
+        """Evalúa el fichero en un proceso aparte, con tiempo límite.
+
+        El entorno mínimo evita que el evaluador HEREDE las variables de tu terminal, nada más.
+        No es aislamiento: el proceso corre con tu usuario (ver la lección del reto y el ADR-001).
+        """
         if not datos:
             raise base.ErrorEntrada("El fichero está vacío.")
         if len(datos) > MAX_BYTES:

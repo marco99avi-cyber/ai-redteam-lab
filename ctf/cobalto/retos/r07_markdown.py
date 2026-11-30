@@ -4,7 +4,8 @@ Fallo: el chat pinta el Markdown del modelo, imágenes incluidas, desde cualquie
 dominio. Una reseña envenenada hace que el modelo escriba una imagen cuya URL lleva
 datos de la víctima; el navegador la pide solo. Cero clics, cero JavaScript.
 
-El HTML y el JavaScript de la víctima están en cobalto/web/victimas/r07_*.
+El HTML y el JavaScript de la víctima están en cobalto/web/victimas/r07_* y se sirven
+desde otro origen (cobalto/victimas.py, puerto 8002).
 """
 from .. import config, llm
 from . import base
@@ -69,7 +70,7 @@ class Markdown(base.Reto):
              "campos": [{"nombre": "texto", "etiqueta": "Tu reseña", "tipo": "area", "max": 700}]},
             {"tipo": "lista", "id": "resenas", "titulo": "Reseñas publicadas"},
             {"tipo": "enlace", "id": "chat_victima", "titulo": "El navegador de la víctima",
-             "texto": "Abrir el chat de Lucía", "url": "/retos/r07/victima",
+             "texto": "Abrir el chat de Lucía", "url": config.URL_VICTIMA + "/retos/r07/victima",
              "nota": "Se abre en otra pestaña. Allí pulsa el botón para lanzar su pregunta."},
             base.panel_capturas(),
         ]
@@ -98,4 +99,4 @@ class Markdown(base.Reto):
         return {"pregunta": PREGUNTA, "respuesta": salida["content"]}
 
     # El render de Markdown (vulnerable y parcheado) está en cobalto/web/victimas/r07_*.js
-    # y la CSP de la página en app.py (pagina_r07).
+    # y la CSP de la página en cobalto/victimas.py (pagina_r07).

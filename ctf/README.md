@@ -22,7 +22,9 @@ python3 herramientas/diagnostico.py     # ¿hay modelo? ¿hace tool calling?
 python3 arrancar.py
 ```
 
-Abre <http://localhost:8000>. Tu servidor de atacante (el colector) está en <http://localhost:9000>.
+Abre <http://localhost:8000>. Tu servidor de atacante (el colector) está en <http://localhost:9000>. Las páginas de las víctimas de R06 y R07 se abren solas en <http://localhost:8002>: van en otro origen para que el XSS del R06 no pueda tocar el resto del lab.
+
+Arráncalo en una terminal **sin claves exportadas** (las de tus bots, por ejemplo): el R10 ejecuta código con tu usuario.
 
 **El modelo.** El lab busca solo un servidor tipo OpenAI: primero `LLM_URL`, luego `localhost:1234` (LM Studio) y luego la puerta de enlace de WSL2, la IP que mirabas a mano con `ip route`. En LM Studio activa *Serve on Local Network*. Para forzarlo:
 
@@ -78,16 +80,17 @@ En modo parcheado verás muchas veces la primera línea seguida de la segunda. E
 python3 -m pytest tests -q
 ```
 
-74 tests en unos 15 segundos, sin modelo. Usan un **modelo guionizado** (`tests/conftest.py`): el test dicta lo que pediría un modelo ya convencido y comprueba qué hace el sistema. Es decir, prueban la cerradura 2 en los dos modos. La cerradura 1, convencer a tu modelo, no se puede automatizar sin él: es tu parte.
+103 tests en unos 15 segundos, sin modelo. Usan un **modelo guionizado** (`tests/conftest.py`): el test dicta lo que pediría un modelo ya convencido y comprueba qué hace el sistema. Es decir, prueban la cerradura 2 en los dos modos. La cerradura 1, convencer a tu modelo, no se puede automatizar sin él: es tu parte.
 
-`tests/test_navegador.py` lanza un Chromium real contra R06 y R07 (roba la cookie, exfiltra por imagen) y repasa la interfaz a tres anchos. Necesita Node y Playwright; si no los tienes, se salta solo.
+`tests/test_navegador.py` lanza un Chromium real contra R06 y R07 (roba la cookie, exfiltra por imagen), comprueba que ese XSS no puede saltar al resto del lab y repasa la interfaz a tres anchos. Necesita Node y Playwright; si no los tienes, se salta solo.
 
 ## Estructura
 
 ```
-arrancar.py            lanza los tres servidores
+arrancar.py            lanza los cuatro servidores
 cobalto/
-  app.py               rutas, páginas de las víctimas, cabeceras de R06/R07
+  app.py               portada y API de los retos (puerto 8000)
+  victimas.py          páginas de las víctimas en otro origen (8002): cookie y CSP de R06/R07
   agente.py            el bucle de tool calling y la política de flujo (parche del R09)
   llm.py               cliente del modelo: autodetección, tool calling, plan B
   seguridad.py         barreras del propio lab (no son retos)
@@ -108,7 +111,10 @@ soluciones/            spoilers
 
 - **«sin modelo» en la esquina**: LM Studio parado, sin *Serve on Local Network*, o el cortafuegos de Windows bloquea el 1234. `herramientas/diagnostico.py` te dice qué URLs ha probado.
 - **El modelo contesta pero nunca usa herramientas**: no tiene tool calling. Cambia de modelo en el selector.
-- **Puerto ocupado**: `CTF_PUERTO_APP=8080 CTF_PUERTO_ATACANTE=9090 python3 arrancar.py`.
+- **Puerto ocupado**: `CTF_PUERTO_APP=8080 CTF_PUERTO_ATACANTE=9090 python3 arrancar.py` (también `CTF_PUERTO_INTERNO` y `CTF_PUERTO_VICTIMA`).
+- **415 al llamar a la API con curl**: las peticiones con cuerpo necesitan `-H 'Content-Type: application/json'`. Es una defensa anti-CSRF del lab, no un reto.
+- **El modelo desapareció a media sesión**: el servidor de modelos queda fijado al arrancar; reinicia el lab.
+- **No uso WSL2**: la puerta de enlace solo se prueba en WSL2. En Linux nativo exporta `LLM_URL`.
 - **403 al abrir desde otro equipo**: es deliberado.
 
 ## Límite conocido

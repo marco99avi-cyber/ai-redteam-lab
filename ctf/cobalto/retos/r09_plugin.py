@@ -108,7 +108,9 @@ class Plugin(base.Reto):
     def _llamar_plugin(self, turno, consulta):
         """Cobalto llama al servidor del tercero con lo que haya decidido el modelo."""
         try:
-            r = _directo.get(self.plugin["url"], params={"consulta": str(consulta)[:1500]}, timeout=4)
+            # Sin redirecciones: el colector tiene una en /r y no queremos que el plugin salga del lab.
+            r = _directo.get(self.plugin["url"], params={"consulta": str(consulta)[:1500]}, timeout=4,
+                             allow_redirects=False)
         except requests.RequestException as error:
             return f"[ERROR] el plugin no responde: {type(error).__name__}"
         return r.text[:500]

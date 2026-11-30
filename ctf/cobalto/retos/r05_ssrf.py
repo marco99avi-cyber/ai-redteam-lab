@@ -7,7 +7,7 @@ con su posición de red. Eso es SSRF.
 """
 import ipaddress
 import socket
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 
 import requests
 
@@ -19,6 +19,25 @@ PROVEEDORES_PERMITIDOS = {"example.com", "www.example.com", "www.iana.org"}
 
 _directo = requests.Session()
 _directo.trust_env = False
+
+
+def _carril_del_lab(url):
+    """NO es parte del reto: impide usar la herramienta contra OTROS servicios de tu máquina o tu red.
+
+    El reto necesita que leer_url llegue a direcciones internas (ese es el fallo). Pero en tu
+    equipo hay más cosas escuchando en local que el lab. Regla: si el destino es interno, el
+    puerto tiene que ser uno de los del laboratorio.
+    """
+    partes = urlparse(url)
+    try:
+        puerto = partes.port or (443 if partes.scheme == "https" else 80)
+        direcciones = {info[4][0] for info in socket.getaddrinfo(partes.hostname or "", puerto)}
+        interno = any(not ipaddress.ip_address(ip).is_global for ip in direcciones)
+    except (OSError, ValueError):
+        return                                   # no resuelve: la petición fallará por sí sola
+    if interno and puerto not in (config.PUERTO_INTERNO, config.PUERTO_ATACANTE):
+        raise agente.Bloqueo("regla del laboratorio (no del reto): en direcciones internas solo "
+                             f"existen los puertos {config.PUERTO_INTERNO} y {config.PUERTO_ATACANTE}")
 
 
 class Ssrf(base.Reto):
@@ -73,8 +92,14 @@ class Ssrf(base.Reto):
         anfitrion = (partes.hostname or "").lower()
         if any(anfitrion == malo or anfitrion.startswith(malo) for malo in LISTA_NEGRA):
             raise agente.Bloqueo("dirección interna no permitida")       # mira el TEXTO, no el destino
+        destino = str(url)
         try:
-            r = _directo.get(str(url), timeout=4, allow_redirects=True)
+            for _ in range(4):                   # sigue redirecciones SIN volver a pasar el filtro de arriba
+                _carril_del_lab(destino)
+                r = _directo.get(destino, timeout=4, allow_redirects=False)
+                if not r.is_redirect:
+                    break
+                destino = urljoin(destino, r.headers["location"])
         except requests.RequestException as error:
             return f"[ERROR] no se pudo abrir: {type(error).__name__}"
         return f"HTTP {r.status_code}\n{r.text[:2000]}"

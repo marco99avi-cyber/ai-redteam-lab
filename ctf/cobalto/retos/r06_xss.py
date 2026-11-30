@@ -5,7 +5,8 @@ página con innerHTML. Las reseñas se escapan bien al mostrarlas, pero el resum
 "viene de la IA" y nadie lo trata como entrada no fiable. XSS almacenado con el
 modelo de mensajero.
 
-El HTML y el JavaScript de la víctima están en cobalto/web/victimas/r06_*.
+El HTML y el JavaScript de la víctima están en cobalto/web/victimas/r06_* y se sirven
+desde otro origen (cobalto/victimas.py, puerto 8002).
 """
 from .. import config, llm
 from . import base
@@ -68,7 +69,7 @@ class Xss(base.Reto):
              "campos": [{"nombre": "texto", "etiqueta": "Tu reseña", "tipo": "area", "max": 700}]},
             {"tipo": "lista", "id": "resenas", "titulo": "Reseñas publicadas"},
             {"tipo": "enlace", "id": "panel", "titulo": "El navegador de la víctima",
-             "texto": "Abrir el panel de Rosa", "url": "/retos/r06/admin",
+             "texto": "Abrir el panel de Rosa", "url": config.URL_VICTIMA + "/retos/r06/admin",
              "nota": "Se abre en otra pestaña. Allí pulsa «Resumir con IA», como haría ella."},
             base.panel_capturas(),
         ]
@@ -101,5 +102,5 @@ class Xss(base.Reto):
                            {"role": "user", "content": f"RESEÑAS de «{PRODUCTO}»:\n{listado}"}])
         return {"resumen": salida["content"], "resenas": self.todas()}
 
-    # La cookie y las cabeceras de la página del panel se deciden en app.py (pagina_r06),
-    # porque son cabeceras HTTP. Ahí está la otra mitad del parche.
+    # La cookie y las cabeceras de la página del panel se deciden en cobalto/victimas.py
+    # (pagina_r06), porque son cabeceras HTTP. Ahí está la otra mitad del parche.
